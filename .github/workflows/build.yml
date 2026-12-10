@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: stable
+          cache: true
+      - name: Generate Android project and apply native code
+        run: |
+          flutter create --platforms=android --org com.abdou --project-name keymapper .
+          rm -rf test
+          D=android/app/src/main
+          find android -name 'MainActivity.*' -delete
+          mkdir -p $D/kotlin/com/abdou/keymapper $D/res/xml $D/res/values
+          cp native/*.kt $D/kotlin/com/abdou/keymapper/
+          cp native/accessibility_config.xml $D/res/xml/
+          cp native/km_strings.xml $D/res/values/
+          python3 native/patch_manifest.py $D/AndroidManifest.xml
+          sed -i 's/flutter\.minSdkVersion/26/' android/app/build.gradle*
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GGamePro-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
